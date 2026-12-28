@@ -1,0 +1,108 @@
+CALFIT APP V9 — VERIFICAÇÃO
+
+RECURSOS IMPLEMENTADOS
+- Indicador CalFit V9 e cache do service worker atualizado (calfit-v9, network-first).
+- Foto do prato por IA (BYOK — chave do próprio usuário): tela na aba Adicionar
+  com campo para colar a chave gratuita do Google Gemini (AI Studio, sem cartão).
+  A chave fica só no aparelho, em armazenamento separado (calfit_gemini_key),
+  fora dos dados e fora do backup exportado; só é enviada para a API do Google
+  (generativelanguage.googleapis.com). A foto é reduzida no aparelho (máx. 1024 px)
+  e enviada só ao Google. O resultado é estimativa: lista editável (nome, gramas,
+  calorias e macros) com caixas de seleção, e nada entra no diário sem o usuário
+  conferir e tocar em "Salvar no diário". Erros tratados com mensagem clara:
+  chave recusada, limite gratuito atingido (429) e modelo indisponível
+  (tenta gemini-flash-lite-latest, depois gemini-2.5-flash-lite e gemini-2.5-flash).
+  Sem chave salva, o botão de analisar fica desativado e nada é enviado.
+- Busca com sinônimos, sem acento e ordem livre: "pao milho", "milho pao" e "pão"
+  acham "Pão de milho com margarina". Sinônimos brasileiros (galinha→frango,
+  aipim/macaxeira→mandioca, jerimum→abóbora, beiju→tapioca, refri→refrigerante,
+  mussarela/mozarela, etc.) e plural simples. Favoritos aparecem primeiro,
+  depois os alimentos pessoais, depois o banco; resultado exato antes de sinônimo.
+- Repetir refeição de ontem por refeição (café/almoço/lanche/jantar) com 1 toque,
+  no Diário e na aba Adicionar. Não duplica: a repetição fica registrada por
+  data+refeição e itens idênticos já presentes não são copiados de novo.
+- Gráfico de peso x meta (SVG leve, sem biblioteca): registros, linha da meta e
+  linha de tendência por regressão linear, com ritmo em kg/semana e previsão
+  simples de chegada à meta do perfil. Com menos de 3 dias de registro ou menos
+  de 7 dias de histórico, o app diz que ainda não dá para prever, sem inventar.
+  Se o ritmo estiver estável ou se afastando da meta, também diz isso.
+- Banco ampliado com subconjunto da TACO: +243 alimentos (total 537 + pessoais),
+  valores oficiais por 100 g, sem duplicar os 294 atuais (deduplicação por nome;
+  fora da seleção: alimentos crus, pós, misturas e farinhas). Atribuição no app:
+  NEPA-UNICAMP, Tabela Brasileira de Composição de Alimentos, 4ª ed. 2011.
+- Código de barras no iOS/Safari: fallback com leitor ZXing em WebAssembly
+  vendorizado no próprio app (vendor/), carregado só quando o navegador não tem
+  BarcodeDetector nativo. Sem CDN. Entrada manual e Open Food Facts mantidos.
+- Compatibilidade: mesma chave 'calfit_v1'; campo novo opcional (repeatedMeals).
+  Água, backup semanal, fotos em IndexedDB, Open Food Facts e piso calórico
+  da V8 mantidos. Backup exportado agora marca version:9 e nunca inclui a
+  chave de IA. Restaurar backup antigo (V7/V8) continua funcionando.
+
+ITENS EXTERNOS (origem, licença, tamanho, por que valeu)
+1. Dados TACO — origem: NEPA/UNICAMP (Tabela Brasileira de Composição de
+   Alimentos, 4ª ed. 2011, 597 alimentos), dados estruturados obtidos do
+   projeto raulfdm/taco-api (github.com/raulfdm/taco-api). Licença: a obra
+   permite reprodução total ou parcial desde que citada a fonte (atribuição
+   incluída no app); o código/dados estruturados do taco-api são MIT.
+   Tamanho: subconjunto de 243 alimentos, ~11 KB dentro do app.js.
+   Valeu: valores oficiais brasileiros (tacacá, maniçoba, sarapatel, cuxá,
+   queijo minas, requeijão etc.) sem servidor e sem custo.
+2. zxing-wasm 3.1.9 (leitor de código de barras) — origem: pacote npm
+   zxing-wasm (github.com/Sec-ant/zxing-wasm), porte WebAssembly do ZXing-C++.
+   Licença: MIT (vendor/LICENSE-zxing-wasm.txt). Tamanho: 44 KB de JS +
+   937 KB de WASM (~406 KB comprimido), baixado só na primeira leitura em
+   navegador sem BarcodeDetector (iPhone/Safari) e depois guardado em cache.
+   Valeu: sem ele, o iPhone não lê código de barras pela câmera no PWA;
+   vendorizado, não depende de CDN nem de conta.
+3. Foto por IA via Google Gemini (BYOK) — nenhum código externo incorporado;
+   chamada direta à API do Google com a chave do usuário. Rota validada pelo
+   padrão BYOK usado por projetos abertos como o openCalory (MIT), que também
+   deixa a IA opcional e editável antes de registrar. Limites do plano
+   gratuito variam por modelo/projeto (ordem de dezenas a centenas de
+   pedidos/dia nos modelos Flash-Lite, sem cartão; estouro retorna 429 e não
+   cobra). Risco: no plano gratuito o Google pode usar o conteúdo enviado
+   para melhorar o serviço — avisado na tela antes de salvar a chave.
+   Adaptive TDEE (ideia do openCalory) ficou como ideia futura, não entrou.
+
+DESCARTADO E POR QUÊ
+- Modelos de reconhecimento de comida tipo Food-101 no navegador: pesados
+  (dezenas a centenas de MB), treinados em pratos em inglês, imprecisos para
+  prato brasileiro e sem estimativa confiável de gramas/macros. Não usar.
+- OpenRouter/Groq gratuitos para a foto: funcionam com chave do usuário, mas
+  a lista de modelos gratuitos com visão muda com frequência e os limites são
+  menores/instáveis; Gemini gratuito é a rota principal. Nada pago, nenhuma
+  chave embutida, nenhuma conta criada.
+- Biblioteca de código de barras via CDN: recusada; o fallback é vendorizado
+  no próprio repositório do app.
+
+VERIFICAÇÕES EXECUTADAS
+- Sintaxe JavaScript com node --check (app.js e sw.js): OK.
+- Simulação Node com dados V8 (perfil, diário de ontem por refeição, favorito,
+  alimento pessoal, pesos de 01–28/12, água): nada perdido; banco 294 + 243
+  TACO = 537 (+1 pessoal na simulação = 538).
+- Busca: "pao milho", "milho pao", "pão" e "pao de milho margarina" acham
+  "Pão de milho com margarina" no topo (favorito); "galinha" acha frango;
+  "aipim" acha mandioca; alimento pessoal no topo da sua busca: OK.
+- Repetir refeição: café de ontem copiado (2 itens); repetir de novo não
+  duplicou e avisou; almoço copiou só o item que faltava: OK.
+- Tendência/previsão: série 114,9→108,9 kg deu -1,61 kg/semana e previsão de
+  95 kg em ~61 dias; com 2 registros, recusou prever: OK. Gráfico SVG com
+  linha de meta renderizou: OK.
+- Foto IA com API simulada: requisição foi só para o Google com a chave no
+  cabeçalho, resposta JSON interpretada, erro 429 virou mensagem clara,
+  chave não aparece nos dados/backup: OK.
+- Páginas Início, Diário, Adicionar, Evolução e Perfil renderizaram com os
+  dados V8; piso calórico da V8 mantido: OK.
+- Servido localmente (http.server): index, app.js, style.css, manifest, sw.js,
+  ícone e os 3 arquivos vendor/ responderam 200: OK.
+
+OBSERVAÇÕES
+- Sem navegador headless no ambiente: carregamento verificado por servidor
+  local + lógica em Node com DOM simulado. Conferir no celular: instalação,
+  foto do prato com a chave real e leitura de código de barras no Safari
+  (primeira leitura baixa o leitor de ~406 KB comprimido).
+- A estimativa da foto por IA erra porção e preparo; conferir sempre antes
+  de salvar. Valores TACO são por 100 g de parte comestível (2011) e podem
+  variar por marca/receita; industrializados, conferir o rótulo.
+- A previsão de peso é extrapolação da tendência recente, não garantia;
+  ritmo de perda muda com o tempo e com a adesão ao registro.
