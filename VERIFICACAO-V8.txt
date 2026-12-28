@@ -1,0 +1,49 @@
+CALFIT APP V8 — VERIFICAÇÃO
+
+RECURSOS IMPLEMENTADOS
+- Indicador CalFit V8 e cache do service worker atualizado (calfit-v8, network-first preservado).
+- Ícones PWA: icon-192.png, icon-512.png e icon-maskable-512.png declarados no manifest;
+  apple-touch-icon.png e metas iOS (apple-mobile-web-app-capable, título e status bar) no index.html.
+- Backup semanal: aviso discreto na tela inicial quando o último backup tem mais de 7 dias
+  (ou nunca foi feito); a data do último backup fica registrada e aparece no Perfil.
+  Exportação agora inclui as fotos guardadas no IndexedDB; importação aceita backup V7 e V8.
+- Fotos de evolução em IndexedDB (banco 'calfit-photos'), separado do localStorage.
+  Fotos existentes da V7 são migradas automaticamente na primeira abertura, sem perda,
+  e removidas do localStorage depois da migração. Limite de 20 fotos mantido.
+  Botão de excluir foto adicionado. Sem IndexedDB, volta ao comportamento da V7.
+- Piso calórico por sexo: homem mínimo 1500 kcal, mulher mínimo 1200 kcal.
+- Código de barras com Open Food Facts (API pública gratuita, sem chave): código não
+  cadastrado é buscado e nome/macros por 100 g preenchem o formulário para conferência
+  antes de salvar. Só o código de barras é enviado, nenhum dado pessoal.
+  Offline ou produto não encontrado cai no cadastro manual.
+- Água diária: registro em ml (+200/+300/+500/−200), meta configurável no Perfil
+  (padrão 2000 ml), barra de progresso na tela inicial.
+- Lembrete opcional de refeição apenas dentro do app (sem push): avisa na tela inicial
+  se faltar almoço (após 13h) ou jantar (após 19h), com botão "Agora não" por dia.
+- Compatibilidade: mesma chave 'calfit_v1' e mesmos campos da V7; campos novos
+  (water, lastBackupAt, mealReminder, profile.waterGoal) são opcionais e criados se faltarem.
+- Foto do prato por IA NÃO foi implementada (fica para depois, como combinado).
+
+VERIFICAÇÕES EXECUTADAS
+- Sintaxe JavaScript com node --check (app.js e sw.js): OK.
+- manifest.json válido (json.tool): OK.
+- Simulação com dados V7 existentes (perfil, diário, alimento pessoal com código de barras,
+  medidas e 2 fotos) abertos na V8 em contexto Node com localStorage/IndexedDB simulados:
+  tela inicial renderizou com os dados, nada foi perdido, waterGoal padrão criado,
+  2 fotos migradas para o IndexedDB e localStorage liberado: OK.
+- Piso calórico: homem pequeno/sedentário/emagrecer = 1500; mulher = 1200: OK.
+- Água: +300 +200 −200 = 300 ml no dia: OK.
+- Lembrete de backup: sem backup = devido; backup de hoje = não devido; 8 dias = devido: OK.
+- Open Food Facts com resposta simulada: nome/marca/macros interpretados por 100 g;
+  falha de rede retorna nulo e cai no cadastro manual: OK.
+- Servido localmente (http.server): index, app.js, style.css, manifest, sw.js e os 4
+  ícones responderam 200: OK.
+
+OBSERVAÇÕES
+- Não havia navegador headless disponível no ambiente de teste; o carregamento foi
+  verificado servindo os arquivos e executando a lógica em Node com DOM simulado.
+  Recomenda-se abrir no celular e conferir console/instalação na tela inicial.
+- A busca na Open Food Facts depende de internet e da base ter o produto brasileiro;
+  valores são por 100 g e devem ser conferidos no rótulo antes de salvar.
+- Fotos continuam somente no aparelho; o backup exportado inclui as fotos.
+- Valores nutricionais e metas seguem sendo estimativas, não prescrição.
